@@ -1,7 +1,9 @@
-# 🛡️ Kali Linux Password Reset & Authentication Token Troubleshooting Lab
+# 🛡️ Kali Linux Password Recovery & Authentication Token Troubleshooting Lab
 
 ## 📝 Project Overview
-This hands-on technical lab documents the systematic process of regaining root access to an locked Kali Linux virtual machine after a forgotten password constraint, as well as diagnosing and resolving the restrictive `passwd: Authentication token manipulation error` during the database update.
+This hands-on lab documents the systematic process of regaining root access to an locked Kali Linux virtual machine after a forgotten password constraint. It also breaks down how to diagnose and resolve the common `passwd: Authentication token manipulation error` encountered during the database update.
+
+The goal of this documentation is to explain not just *how* to run the recovery commands, but exactly *why* they work in plain English.
 
 ## 🧰 Lab Environment & Specs
 * **Host Operating System:** Windows 11 Pro (Physical PC)
@@ -11,7 +13,7 @@ This hands-on technical lab documents the systematic process of regaining root a
 
 ---
 
-## 🔬 Step-by-Step Reseting & Problem Solving
+## 🔬 Step-by-Step Recovery & Command Explanations
 
 ### Phase 1: Bypassing Standard Authentication via GRUB
 To modify a password without knowing the original, the standard login interface must be bypassed using the Linux boot options loader.
@@ -22,7 +24,8 @@ To modify a password without knowing the original, the standard login interface 
    ```bash
    rw init=/bin/bash
    ```
-   * *Why this works:* This parameter explicitly commands the system to skip the standard login prompt entirely and drops the boot routine straight into an interactive Bash terminal shell with full root permissions.
+   * **What this does:** This parameter explicitly commands the system to skip the standard login screen entirely. 
+   * **Why we use it:** It drops the boot routine straight into an interactive Bash terminal shell with full root permissions, letting us issue commands directly to the system backend.
 4. **Booted into Configuration Shell:** Pressed `Ctrl + X` to load the machine using our modified settings.
 
 ---
@@ -30,35 +33,38 @@ To modify a password without knowing the original, the standard login interface 
 ### Phase 2: Resolving the "Authentication Token Manipulation Error"
 Upon running the `passwd` command inside the root shell, the system initially rejected the update, throwing a critical protection block: `passwd: Authentication token manipulation error`. Here is the systematic breakdown used to solve it.
 
-#### ❌ Culprit 1: Locked Read-Only Filesystem
-By default, emergency single-user shells may mount the root filesystem as Read-Only, which blocks the operating system from editing critical user records.
-* **The Diagnostic Command:**
-  ```bash
-  mount | grep /
-  ```
-* **The Resolution Command:** Remounted the filesystem manually with read-and-write clearance permissions:
-  ```bash
-  mount -o remount,rw /
-  ```
+#### 🛠️ Command 1: Checking the current storage rules
+```bash
+mount | grep /
+```
+* **What this does in plain English:** The `mount` command lists every storage drive connected to the computer. The `| grep /` part acts like a search filter, telling the computer to only show us the main system drive (represented by the slash `/`). 
+* **Why we use it here:** We are checking the text output to see if it says `ro` (Read-Only) or `rw` (Read-Write). If it says `ro`, the system is locked down like a read-only document, which explains why we can't save a new password.
 
-#### ❌ Culprit 2: Out of Sync Authentication Arrays
-If shadow security tracking arrays mismatch the primary files, structural token blockades happen.
-* **The Resolution Command:** Forced the system to convert password configurations into modern shadow password protections to resolve sync fragmentation:
-  ```bash
-  pwconv
-  ```
+#### 🛠️ Command 2: Unlocking the drive for writing
+```bash
+mount -o remount,rw /
+```
+* **What this does in plain English:** This tells the computer to instantly reload (or `remount`) the main system drive (`/`), but with a specific option change (`-o`): change its access mode to Read-and-Write (`rw`).
+* **Why we use it here:** This removes the lock on the system. It flips the computer from a "view-only" safety state into an editable state, giving us permission to save new data to the hard drive.
 
-#### ❌ Culprit 3: Broken Shadow File Permissions
-If the file tracking hashed passwords lacks the structural system flags to allow execution writes, the password mechanism defaults to failing.
-* **The Diagnostic Command:** Verified current read/write accessibility assignments:
-  ```bash
-  ls -l /etc/shadow
-  ```
+#### 🛠️ Command 3: Verifying hidden password file permissions
+```bash
+ls -l /etc/shadow
+```
+* **What this does in plain English:** In Linux, `ls` means "list files," and the `-l` option means "show me the detailed security permissions." The `/etc/shadow` file is the super-secret, hidden folder where Linux stores all encrypted user passwords.
+* **Why we use it here:** We run this to double-check that the operating system has the necessary security clearances to edit and save changes directly into the password vault file.
+
+#### 🛠️ Command 4: Re-linking the system password vaults
+```bash
+pwconv
+```
+* **What this does in plain English:** Short for **"Password Convert."** Linux uses two separate files to handle accounts: a public file for usernames (`/etc/passwd`) and a private file for scrambled passwords (`/etc/shadow`). This command forces those two files to perfectly sync and update each other.
+* **Why we use it here:** Sometimes when a system crashes or freezes, these two files fall out of sync, which triggers errors. Running this command repairs the broken connection between them so they can communicate smoothly again.
 
 ---
 
-### Phase 3: Successful Passwd Execution
-Once the storage layer was set to writable and system shadow tables were synced, the password alteration completed natively:
+### Phase 3: Executing the Password Change
+Once the storage layer was successfully set to writable and system shadow tables were synced, the password alteration completed natively:
 
 ```bash
 passwd kali
